@@ -1,0 +1,1224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAG Teacher Bot v3 — Full Stack</title>
+<script>
+  window.MathJax = {
+    tex: { inlineMath: [['$','$'],['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']], packages: {'[+]': ['ams']} },
+    options: { skipHtmlTags: ['script','noscript','style','textarea'] },
+  };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Poppins:wght@400;500;600;700&display=swap');
+:root {
+  --lavender:#e8e6f8;--lavender-mid:#d0cdf4;--purple:#6b63d9;--purple-dark:#5248c0;
+  --purple-light:#8f88e8;--bubble-user:#6b63d9;--bubble-bot:#f0f0f5;
+  --bg-left:#e9e7f8;--white:#fff;--text-dark:#2d2b4e;--text-mid:#6b6880;
+  --text-light:#9997b0;--shadow:0 10px 40px rgba(107,99,217,.15);--radius:20px;
+  --green:#22c55e;--amber:#f59e0b;--red:#ef4444;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Nunito',sans-serif;background:#f0effe;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px}
+
+/* ─ WRAPPER ─ */
+.app-wrapper{width:100%;max-width:1400px;background:var(--white);border-radius:var(--radius);box-shadow:var(--shadow);display:flex;overflow:hidden;height:700px}
+
+/* ─ LEFT PANEL ─ */
+.left-panel{width:180px;min-width:180px;background:var(--bg-left);display:flex;flex-direction:column;align-items:center;padding:16px 8px;gap:12px;border-right:1px solid var(--lavender-mid);overflow-y:auto}
+.bot-title{font-family:'Poppins',sans-serif;font-size:11px;font-weight:700;color:var(--purple-dark);text-align:center;letter-spacing:.5px}
+
+/* ─ CARTOON COMPUTER ─ */
+.computer-wrap{width:140px;height:140px;position:relative;cursor:pointer}
+#computer-svg{width:100%;height:100%}
+
+/* Speech bubble */
+.speech-bubble{position:absolute;top:-10px;right:-10px;background:var(--white);border:2px solid var(--purple-light);border-radius:12px;padding:4px 8px;font-size:16px;min-width:36px;text-align:center;box-shadow:0 2px 8px rgba(107,99,217,.2);opacity:0;transition:opacity .3s}
+.speech-bubble.show{opacity:1}
+.speech-bubble::after{content:'';position:absolute;bottom:-8px;left:12px;border:4px solid transparent;border-top-color:var(--purple-light)}
+
+/* ─ STATUS DOT ─ */
+.status-row{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:700;color:var(--text-mid)}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--green);flex-shrink:0;transition:background .3s}
+.status-dot.thinking{background:var(--amber);animation:pulse .8s infinite}
+.status-dot.offline{background:var(--red)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* Controls in left panel */
+.ctrl-label{font-size:10px;font-weight:800;color:var(--purple-dark);width:100%;text-align:center;text-transform:uppercase;letter-spacing:.5px;margin-top:4px}
+.class-tabs{display:flex;gap:4px;width:100%}
+.class-tab{flex:1;padding:5px 0;border:none;border-radius:8px;font-family:'Nunito',sans-serif;font-size:11px;font-weight:800;cursor:pointer;background:var(--lavender);color:var(--text-mid);transition:all .2s}
+.class-tab.active{background:var(--purple);color:#fff}
+.ctrl-select{width:100%;padding:6px 8px;border-radius:10px;border:1.5px solid var(--lavender-mid);font-family:'Nunito',sans-serif;font-size:11px;background:var(--white);color:var(--text-dark);outline:none;cursor:pointer}
+.upload-btn{width:100%;padding:8px;border-radius:10px;border:2px dashed var(--purple-light);background:var(--lavender);color:var(--purple-dark);font-family:'Nunito',sans-serif;font-size:11px;font-weight:800;cursor:pointer;transition:all .2s;text-align:center}
+.upload-btn:hover{background:var(--purple);color:#fff;border-color:var(--purple)}
+
+/* Model picker */
+.model-select{width:100%;padding:6px 8px;border-radius:10px;border:1.5px solid var(--lavender-mid);font-family:'Nunito',sans-serif;font-size:10px;background:var(--white);color:var(--text-dark);outline:none}
+
+/* ─ CHAT PANEL ─ */
+.chat-panel{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.chat-header{padding:14px 20px 10px;border-bottom:1px solid var(--lavender);display:flex;align-items:center;gap:10px;flex-shrink:0}
+.chat-header-title{font-family:'Poppins',sans-serif;font-size:15px;font-weight:700;color:var(--text-dark);flex:1}
+.chat-header-sub{font-size:11px;color:var(--text-mid)}
+.wb-toggle-btn{padding:6px 12px;border-radius:10px;border:none;background:var(--lavender);color:var(--purple-dark);font-family:'Nunito',sans-serif;font-size:11px;font-weight:800;cursor:pointer;transition:all .2s}
+.wb-toggle-btn:hover{background:var(--purple);color:#fff}
+
+/* Messages area */
+.messages-area{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.messages-area::-webkit-scrollbar{width:4px}
+.messages-area::-webkit-scrollbar-thumb{background:var(--lavender-mid);border-radius:4px}
+
+/* Message rows */
+.msg-row{display:flex;gap:10px;animation:msgIn .3s ease}
+@keyframes msgIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.msg-row.user{flex-direction:row-reverse}
+.msg-avatar{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;border:2px solid var(--lavender-mid)}
+.user-av{background:var(--purple);border-color:var(--purple)}
+.bot-av{background:var(--lavender);border-color:var(--lavender-mid)}
+.msg-content{display:flex;flex-direction:column;gap:4px;max-width:72%}
+.msg-row.user .msg-content{align-items:flex-end}
+
+.bubble{padding:10px 14px;border-radius:16px;font-size:13px;line-height:1.65;word-break:break-word}
+.bubble.user{background:var(--bubble-user);color:#fff;border-bottom-right-radius:4px}
+.bubble.bot{background:var(--bubble-bot);color:var(--text-dark);border-bottom-left-radius:4px;border:1px solid var(--lavender-mid)}
+.bubble.bot .MathJax{color:var(--text-dark)!important}
+
+/* Section tags inside bot bubble */
+.section-tag{display:inline-block;font-size:9px;font-weight:800;padding:2px 7px;border-radius:20px;margin-bottom:4px;text-transform:uppercase;letter-spacing:.6px}
+.tag-concept{background:#dbeafe;color:#1e40af}
+.tag-formula{background:#fce7f3;color:#9d174d}
+.tag-example{background:#d1fae5;color:#065f46}
+.tag-remember{background:#fef3c7;color:#92400e}
+.tag-encourage{background:#ede9fe;color:#4c1d95}
+
+/* Images inside bot response */
+.answer-images{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.answer-image-card{border-radius:10px;overflow:hidden;border:1.5px solid var(--lavender-mid);background:var(--white);cursor:pointer;transition:transform .2s;max-width:160px}
+.answer-image-card:hover{transform:scale(1.04)}
+.answer-image-card img{width:100%;height:100px;object-fit:cover;display:block}
+.answer-image-caption{font-size:10px;color:var(--text-mid);padding:4px 6px;line-height:1.3}
+
+/* Message meta row */
+.msg-meta{display:flex;align-items:center;gap:8px}
+.msg-time{font-size:10px;color:var(--text-light)}
+.speak-btn{background:none;border:none;font-size:13px;cursor:pointer;padding:2px 4px;border-radius:4px;transition:all .15s;color:var(--text-light)}
+.speak-btn:hover{color:var(--purple);background:var(--lavender)}
+.speak-btn.speaking{color:var(--purple);animation:speakPulse 1s infinite}
+@keyframes speakPulse{0%,100%{opacity:1}50%{opacity:.5}}
+
+/* Typing indicator */
+.typing-bubble{display:flex;gap:4px;padding:12px 16px;align-items:center}
+.dot-typing{width:7px;height:7px;border-radius:50%;background:var(--purple-light);animation:dotBounce 1.2s infinite}
+.dot-typing:nth-child(2){animation-delay:.2s}
+.dot-typing:nth-child(3){animation-delay:.4s}
+@keyframes dotBounce{0%,80%,100%{transform:scale(1)}40%{transform:scale(1.4)}}
+
+/* ─ INPUT BAR ─ */
+.input-bar{padding:12px 16px;border-top:1px solid var(--lavender);display:flex;gap:8px;align-items:flex-end;flex-shrink:0}
+.chat-input{flex:1;padding:10px 14px;border-radius:14px;border:1.5px solid var(--lavender-mid);font-family:'Nunito',sans-serif;font-size:13px;color:var(--text-dark);background:#fafaf8;resize:none;height:44px;outline:none;line-height:1.5;transition:border-color .2s}
+.chat-input:focus{border-color:var(--purple)}
+.send-btn,.mic-btn,.emoji-btn{width:40px;height:40px;border-radius:12px;border:none;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:all .2s;flex-shrink:0}
+.send-btn{background:var(--purple);color:#fff;box-shadow:0 3px 10px rgba(107,99,217,.35)}
+.send-btn:hover{background:var(--purple-dark)}
+.mic-btn{background:var(--lavender);color:var(--purple-dark)}
+.mic-btn:hover{background:var(--purple-light);color:#fff}
+.mic-btn.recording{background:var(--red);color:#fff;animation:pulse .8s infinite}
+.emoji-btn{background:var(--lavender);color:var(--text-mid);font-size:18px}
+
+/* ─ WHITEBOARD PANEL ─ */
+.whiteboard-panel{width:0;min-width:0;background:#fafaf8;border-left:2px solid var(--lavender-mid);display:flex;flex-direction:column;overflow:hidden;transition:width .4s cubic-bezier(.4,0,.2,1),min-width .4s ease}
+.whiteboard-panel.open{width:460px;min-width:460px}
+.wb-header{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--white);border-bottom:1px solid var(--lavender-mid);flex-shrink:0}
+.wb-title{font-family:'Poppins',sans-serif;font-size:13px;font-weight:700;color:var(--text-dark);flex:1}
+.wb-tabs{display:flex;gap:4px;background:var(--lavender);border-radius:20px;padding:3px}
+.wb-tab{font-size:11px;font-weight:700;font-family:'Nunito',sans-serif;padding:4px 10px;border-radius:16px;border:none;cursor:pointer;background:transparent;color:var(--text-mid);transition:all .2s}
+.wb-tab.active{background:var(--purple);color:#fff;box-shadow:0 2px 6px rgba(107,99,217,.3)}
+.wb-close{background:none;border:none;cursor:pointer;font-size:16px;color:var(--text-light);padding:4px;border-radius:6px}
+.wb-close:hover{color:var(--purple)}
+.wb-pane{display:none;flex-direction:column;flex:1;overflow:hidden}
+.wb-pane.active{display:flex}
+
+/* LaTeX pane */
+.latex-input-area{padding:10px 12px;background:var(--white);border-bottom:1px solid var(--lavender-mid);flex-shrink:0}
+.latex-input-row{display:flex;gap:8px;align-items:flex-end}
+.latex-textarea{flex:1;font-family:'Courier New',monospace;font-size:12px;padding:8px 10px;border-radius:10px;border:1.5px solid var(--lavender-mid);background:#fafaf8;color:var(--text-dark);resize:none;height:56px;outline:none;transition:border-color .2s}
+.latex-textarea:focus{border-color:var(--purple)}
+.latex-render-btn{font-family:'Nunito',sans-serif;font-size:12px;font-weight:800;padding:8px 14px;border-radius:10px;border:none;background:var(--purple);color:#fff;cursor:pointer;height:56px;box-shadow:0 3px 8px rgba(107,99,217,.3);transition:all .15s}
+.latex-render-btn:hover{background:var(--purple-dark)}
+.latex-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.latex-chip{font-size:10px;font-weight:700;font-family:'Nunito',sans-serif;padding:3px 8px;border-radius:20px;border:1px solid var(--lavender-mid);background:var(--lavender);color:var(--purple-dark);cursor:pointer;transition:all .15s}
+.latex-chip:hover{background:var(--purple);color:#fff;border-color:var(--purple)}
+.latex-output-area{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.latex-card{background:var(--white);border:1.5px solid var(--lavender-mid);border-radius:14px;padding:14px 16px;position:relative;animation:cardIn .3s ease}
+@keyframes cardIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.latex-card-label{font-size:10px;font-weight:800;color:var(--purple);text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px}
+.latex-rendered{min-height:36px;font-size:15px;line-height:1.8;color:var(--text-dark);overflow-x:auto}
+.latex-card-copy,.latex-card-send{position:absolute;background:none;border:none;font-size:14px;cursor:pointer;color:var(--text-light);padding:4px;border-radius:6px;transition:color .2s}
+.latex-card-copy{top:10px;right:10px}
+.latex-card-send{top:10px;right:36px}
+.latex-card-copy:hover,.latex-card-send:hover{color:var(--purple)}
+
+/* Formula library */
+.formula-lib-area{flex:1;overflow-y:auto;padding:10px}
+.formula-subj{font-size:11px;font-weight:800;color:var(--purple-dark);text-transform:uppercase;letter-spacing:.6px;margin:10px 0 6px;padding-left:2px}
+.formula-card{background:var(--white);border:1.5px solid var(--lavender-mid);border-radius:10px;padding:10px 12px;margin-bottom:6px;cursor:pointer;transition:all .2s;position:relative}
+.formula-card:hover{border-color:var(--purple);background:var(--lavender)}
+.formula-card-name{font-size:11px;font-weight:700;color:var(--text-dark);margin-bottom:4px}
+.formula-card-latex{font-size:12px;color:var(--text-mid);overflow-x:auto}
+
+/* Draw pane */
+.draw-toolbar{display:flex;align-items:center;gap:6px;padding:8px 12px;background:var(--white);border-bottom:1px solid var(--lavender-mid);flex-wrap:wrap;flex-shrink:0}
+.tool-btn{width:30px;height:30px;border-radius:8px;border:1.5px solid var(--lavender-mid);background:var(--lavender);cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;transition:all .15s}
+.tool-btn.active{background:var(--purple);border-color:var(--purple);color:#fff}
+.color-dot{width:20px;height:20px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:all .15s}
+.color-dot.active{border-color:var(--text-dark);transform:scale(1.2)}
+.draw-canvas-wrap{flex:1;overflow:hidden;position:relative}
+#drawCanvas{width:100%;height:100%;display:block;cursor:crosshair;touch-action:none}
+
+/* Toast */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--text-dark);color:#fff;padding:10px 20px;border-radius:20px;font-size:12px;font-weight:700;opacity:0;transition:all .3s;pointer-events:none;z-index:9999}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* Image lightbox */
+.lightbox{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;align-items:center;justify-content:center;z-index:10000;cursor:zoom-out}
+.lightbox.open{display:flex}
+.lightbox img{max-width:90vw;max-height:90vh;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+
+/* Upload progress */
+.upload-progress{width:100%;height:4px;background:var(--lavender-mid);border-radius:2px;overflow:hidden;display:none;margin-top:4px}
+.upload-progress-bar{height:100%;background:var(--purple);transition:width .5s;width:0%}
+.upload-progress.show{display:block}
+</style>
+</head>
+<body>
+<div class="app-wrapper" id="appWrapper">
+
+  <!-- ══ LEFT PANEL ══ -->
+  <div class="left-panel">
+    <div class="bot-title">📚 RAG Teacher v3</div>
+
+    <!-- Cartoon Computer -->
+    <div class="computer-wrap" onclick="showToast('I am your AI teacher! 🎓')">
+      <svg id="computer-svg" viewBox="0 0 140 140" xmlns="http://www.w3.org/2000/svg">
+        <!-- Monitor body -->
+        <rect x="10" y="15" width="120" height="85" rx="10" fill="#6b63d9" stroke="#5248c0" stroke-width="2"/>
+        <!-- Screen -->
+        <rect x="18" y="22" width="104" height="71" rx="6" fill="#e8e6f8"/>
+        <!-- Face (eye area) -->
+        <!-- Left eye white -->
+        <ellipse cx="50" cy="52" rx="16" ry="16" fill="white"/>
+        <!-- Right eye white -->
+        <ellipse cx="90" cy="52" rx="16" ry="16" fill="white"/>
+        <!-- Left pupil -->
+        <circle id="pupil-left" cx="50" cy="52" r="8" fill="#2d2b4e"/>
+        <!-- Right pupil -->
+        <circle id="pupil-right" cx="90" cy="52" r="8" fill="#2d2b4e"/>
+        <!-- Left shine -->
+        <circle cx="53" cy="49" r="3" fill="white" opacity="0.8"/>
+        <!-- Right shine -->
+        <circle cx="93" cy="49" r="3" fill="white" opacity="0.8"/>
+        <!-- Mouth path -->
+        <path id="mouth-path" d="M 52 74 Q 70 82 88 74" fill="none" stroke="#2d2b4e" stroke-width="3" stroke-linecap="round"/>
+        <!-- Cheeks -->
+        <ellipse cx="35" cy="72" rx="8" ry="5" fill="#ff9eb5" opacity="0.5"/>
+        <ellipse cx="105" cy="72" rx="8" ry="5" fill="#ff9eb5" opacity="0.5"/>
+        <!-- Monitor stand neck -->
+        <rect x="58" y="100" width="24" height="16" rx="3" fill="#5248c0"/>
+        <!-- Monitor base -->
+        <rect x="38" y="116" width="64" height="10" rx="5" fill="#5248c0"/>
+      </svg>
+      <div class="speech-bubble" id="speechBubble">💗</div>
+    </div>
+
+    <!-- Status -->
+    <div class="status-row">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText" style="font-size:9px">Connecting…</span>
+    </div>
+
+    <!-- Class selector -->
+    <div class="ctrl-label">Class</div>
+    <div class="class-tabs">
+      <button class="class-tab active" onclick="setClass(10,this)">10</button>
+      <button class="class-tab" onclick="setClass(11,this)">11</button>
+      <button class="class-tab" onclick="setClass(12,this)">12</button>
+    </div>
+
+    <!-- Subject selector -->
+    <div class="ctrl-label">Subject</div>
+    <select class="ctrl-select" id="subjectSelect">
+      <option value="general">All Subjects</option>
+      <option value="physics">Physics</option>
+      <option value="chemistry">Chemistry</option>
+      <option value="maths">Mathematics</option>
+    </select>
+
+    <!-- Language selector -->
+    <div class="ctrl-label">Language</div>
+    <select class="ctrl-select" id="langSelect" onchange="onLangChange()">
+      <option value="en">English</option>
+      <option value="hi">हिंदी</option>
+      <option value="ta">தமிழ்</option>
+      <option value="te">తెలుగు</option>
+      <option value="kn">ಕನ್ನಡ</option>
+      <option value="ml">മലയാളം</option>
+      <option value="bn">বাংলা</option>
+      <option value="mr">मराठी</option>
+      <option value="gu">ગુજરાતી</option>
+    </select>
+
+    <!-- Model selector -->
+    <div class="ctrl-label">Model</div>
+    <select class="model-select" id="modelSelect">
+      <option value="qwen2.5:7b">Qwen 2.5 (7B)</option>
+    </select>
+
+    <!-- Upload PDF -->
+    <div class="ctrl-label">Upload PDF</div>
+    <label class="upload-btn" id="uploadLabel">
+      📄 Upload NCERT PDF
+      <input type="file" accept=".pdf" style="display:none" id="pdfInput" onchange="uploadPDF(this)">
+    </label>
+    <div class="upload-progress" id="uploadProgress">
+      <div class="upload-progress-bar" id="uploadProgressBar"></div>
+    </div>
+    <div id="uploadStatus" style="font-size:9px;color:var(--text-mid);text-align:center;margin-top:2px"></div>
+  </div>
+
+  <!-- ══ CHAT PANEL ══ -->
+  <div class="chat-panel">
+    <div class="chat-header">
+      <div>
+        <div class="chat-header-title">AI Teacher Bot</div>
+        <div class="chat-header-sub" id="headerSub">Your Class 10 science & math guide</div>
+      </div>
+      <button class="wb-toggle-btn" onclick="toggleWhiteboard()">📐 Whiteboard</button>
+    </div>
+
+    <div class="messages-area" id="messagesArea"></div>
+
+    <div class="input-bar">
+      <button class="emoji-btn" onclick="insertEmoji()" title="Insert emoji">😊</button>
+      <textarea class="chat-input" id="chatInput" placeholder="Ask anything — physics, chemistry, maths…"
+        onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMessage()}"></textarea>
+      <button class="mic-btn" id="micBtn" onclick="toggleMic()" title="Voice input">🎤</button>
+      <button class="send-btn" onclick="sendMessage()" title="Send">➤</button>
+    </div>
+  </div>
+
+  <!-- ══ WHITEBOARD PANEL ══ -->
+  <div class="whiteboard-panel" id="whiteboardPanel">
+    <div class="wb-header">
+      <span class="wb-title">📐 Whiteboard</span>
+      <div class="wb-tabs">
+        <button class="wb-tab active" onclick="switchWbTab('latex',this)">LaTeX</button>
+        <button class="wb-tab" onclick="switchWbTab('library',this)">Library</button>
+        <button class="wb-tab" onclick="switchWbTab('draw',this)">Draw</button>
+      </div>
+      <button class="wb-close" onclick="toggleWhiteboard()">✕</button>
+    </div>
+
+    <!-- LaTeX pane -->
+    <div class="wb-pane active" id="pane-latex">
+      <div class="latex-input-area">
+        <div class="latex-input-row">
+          <textarea class="latex-textarea" id="latexInput" placeholder="Enter LaTeX e.g. $$F = ma$$"
+            onkeydown="if(event.ctrlKey&&event.key==='Enter')renderLatex()"></textarea>
+          <button class="latex-render-btn" onclick="renderLatex()">Render<br>Ctrl+↵</button>
+        </div>
+        <div class="latex-chips" id="latexChips"></div>
+      </div>
+      <div class="latex-output-area" id="latexOutput"></div>
+    </div>
+
+    <!-- Formula library pane -->
+    <div class="wb-pane" id="pane-library">
+      <div class="formula-lib-area" id="formulaLibArea"></div>
+    </div>
+
+    <!-- Draw pane -->
+    <div class="wb-pane" id="pane-draw">
+      <div class="draw-toolbar">
+        <button class="tool-btn active" id="tool-pen" onclick="setTool('pen',this)" title="Pen">✏️</button>
+        <button class="tool-btn" id="tool-eraser" onclick="setTool('eraser',this)" title="Eraser">🧹</button>
+        <button class="tool-btn" id="tool-line" onclick="setTool('line',this)" title="Line">╱</button>
+        <button class="tool-btn" id="tool-rect" onclick="setTool('rect',this)" title="Rectangle">▭</button>
+        <button class="tool-btn" id="tool-circle" onclick="setTool('circle',this)" title="Circle">○</button>
+        <div style="width:1px;height:24px;background:var(--lavender-mid);margin:0 2px"></div>
+        <div class="color-dot active" style="background:#2d2b4e" onclick="setColor('#2d2b4e',this)"></div>
+        <div class="color-dot" style="background:#6b63d9" onclick="setColor('#6b63d9',this)"></div>
+        <div class="color-dot" style="background:#ef4444" onclick="setColor('#ef4444',this)"></div>
+        <div class="color-dot" style="background:#22c55e" onclick="setColor('#22c55e',this)"></div>
+        <div class="color-dot" style="background:#f59e0b" onclick="setColor('#f59e0b',this)"></div>
+        <div class="color-dot" style="background:#3b82f6" onclick="setColor('#3b82f6',this)"></div>
+        <div style="width:1px;height:24px;background:var(--lavender-mid);margin:0 2px"></div>
+        <input type="range" min="1" max="22" value="3" id="brushSize" style="width:60px"
+          oninput="document.getElementById('brushLabel').textContent=this.value+'px'">
+        <span id="brushLabel" style="font-size:10px;color:var(--text-mid)">3px</span>
+        <div style="flex:1"></div>
+        <button class="tool-btn" onclick="undoCanvas()" title="Undo">↩️</button>
+        <button class="tool-btn" onclick="clearCanvas()" title="Clear">🗑️</button>
+        <button class="tool-btn" onclick="saveCanvas()" title="Save">💾</button>
+        <button class="tool-btn" onclick="sendCanvasToChat()" title="Send to chat">💬</button>
+      </div>
+      <div class="draw-canvas-wrap">
+        <canvas id="drawCanvas"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Lightbox -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <img id="lightboxImg" src="" alt="">
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════
+//  CONSTANTS & STATE
+// ══════════════════════════════════════════════════════════
+const API_BASE = 'http://localhost:8000/api';
+
+let currentClass = 10;
+let currentSubject = 'general';
+let currentLang = 'en';
+let currentModel = 'qwen2.5:7b';
+let conversationHistory = [];
+let computerState = 'idle';
+let isSpeaking = false;
+let isRecording = false;
+let recognition = null;
+let currentAudio = null;
+let phonemeTimeline = [];
+let phonemeTimer = null;
+let mouthIsOpen = false;
+let wbOpen = false;
+let currentWbTab = 'latex';
+
+// Canvas
+let canvas, ctx, isDrawing=false, currentTool='pen', currentColor='#2d2b4e';
+let undoStack=[], startX=0, startY=0, snapshot=null;
+
+const LANG_LABELS = {
+  en:'English',hi:'हिंदी',ta:'தமிழ்',te:'తెలుగు',
+  kn:'ಕನ್ನಡ',ml:'മലയാളം',bn:'বাংলা',mr:'मराठी',gu:'ગુજરાતી'
+};
+
+// ══════════════════════════════════════════════════════════
+//  COMPUTER ANIMATION
+// ══════════════════════════════════════════════════════════
+const STATES = {
+  idle:    { pupilAnim: 'blink',    mouth: 'smile',   bubble: '💗', bodyBounce: false },
+  thinking:{ pupilAnim: 'dart',     mouth: 'smile',   bubble: '🤔', bodyBounce: false },
+  talking: { pupilAnim: 'squint',   mouth: 'cycle',   bubble: '⚡', bodyBounce: true  },
+  excited: { pupilAnim: 'wide',     mouth: 'bigsmile',bubble: '🤩', bodyBounce: false },
+};
+
+const SPEECH_EMOJIS = ['⚡','🧪','📐','💡','🔭','🧲','🔬','📊'];
+let speechEmojiIdx = 0;
+let speechEmojiTimer = null;
+let blinkTimer = null;
+let dartTimer = null;
+
+function setComputerState(state) {
+  computerState = state;
+  const s = STATES[state] || STATES.idle;
+  
+  clearInterval(blinkTimer);
+  clearInterval(dartTimer);
+  clearInterval(speechEmojiTimer);
+  
+  const bubble = document.getElementById('speechBubble');
+  bubble.textContent = s.bubble;
+  bubble.classList.toggle('show', state !== 'idle');
+  
+  updateMouth(s.mouth === 'smile' || s.mouth === 'bigsmile');
+  
+  if (state === 'idle') {
+    bubble.classList.remove('show');
+    blinkTimer = setInterval(() => animateBlink(), 4000);
+  } else if (state === 'thinking') {
+    dartTimer = setInterval(() => animateDart(), 800);
+  } else if (state === 'talking') {
+    speechEmojiTimer = setInterval(() => {
+      bubble.textContent = SPEECH_EMOJIS[speechEmojiIdx++ % SPEECH_EMOJIS.length];
+    }, 400);
+  }
+}
+
+function animateBlink() {
+  const pl = document.getElementById('pupil-left');
+  const pr = document.getElementById('pupil-right');
+  if (!pl) return;
+  pl.setAttribute('ry', '1');
+  pr.setAttribute('ry', '1');
+  setTimeout(() => {
+    pl.setAttribute('ry', '8');
+    pr.setAttribute('ry', '8');
+  }, 150);
+}
+
+function animateDart() {
+  const offset = Math.random() > 0.5 ? 4 : -4;
+  const pl = document.getElementById('pupil-left');
+  const pr = document.getElementById('pupil-right');
+  if (!pl) return;
+  pl.setAttribute('cx', 50 + offset);
+  pr.setAttribute('cx', 90 + offset);
+  setTimeout(() => {
+    pl.setAttribute('cx', 50);
+    pr.setAttribute('cx', 90);
+  }, 300);
+}
+
+function updateMouth(open) {
+  const mouth = document.getElementById('mouth-path');
+  if (!mouth) return;
+  mouthIsOpen = open;
+  if (open) {
+    mouth.setAttribute('d', 'M 52 74 Q 70 88 88 74');
+  } else {
+    mouth.setAttribute('d', 'M 52 74 Q 70 82 88 74');
+  }
+}
+
+// ── Phoneme-driven mouth sync ──
+function startPhonemeSync(events) {
+  clearPhonemeSync();
+  if (!events || !events.length) return;
+  phonemeTimeline = events;
+  events.forEach(ev => {
+    const t = setTimeout(() => {
+      updateMouth(ev.mouth_open);
+    }, ev.time_ms);
+    phonemeTimeline.push(t);
+  });
+}
+
+function clearPhonemeSync() {
+  phonemeTimeline.forEach(t => clearTimeout(t));
+  phonemeTimeline = [];
+  updateMouth(false);
+}
+
+// ══════════════════════════════════════════════════════════
+//  STATUS
+// ══════════════════════════════════════════════════════════
+function setStatus(type, text) {
+  const dot = document.getElementById('statusDot');
+  const txt = document.getElementById('statusText');
+  dot.className = 'status-dot' + (type === 'thinking' ? ' thinking' : type === 'offline' ? ' offline' : '');
+  txt.textContent = text;
+}
+
+async function checkBackend() {
+  try {
+    const r = await fetch(`${API_BASE.replace('/api','')}/health`);
+    if (r.ok) {
+      setStatus('online', 'Backend ready');
+      loadModels();
+    } else throw new Error();
+  } catch {
+    setStatus('offline', 'Backend offline');
+    showToast('⚠️ Start FastAPI: uvicorn app.main:app --reload');
+  }
+}
+
+async function loadModels() {
+  try {
+    const r = await fetch(`${API_BASE}/models`);
+    const data = await r.json();
+    const sel = document.getElementById('modelSelect');
+    sel.innerHTML = '';
+    (data.models || ['qwen2.5:7b']).forEach(m => {
+      const opt = document.createElement('option');
+      opt.value = m; opt.textContent = m;
+      if (m === data.default) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    currentModel = sel.value;
+    setStatus('online', `Ollama ready · ${data.models?.length || 1} model(s)`);
+  } catch(e) {
+    setStatus('offline', 'Ollama offline');
+  }
+}
+
+// ══════════════════════════════════════════════════════════
+//  CHAT
+// ══════════════════════════════════════════════════════════
+function getTime() {
+  return new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+}
+
+function addMessage(role, htmlContent, rawText, images=[]) {
+  const area = document.getElementById('messagesArea');
+  const row = document.createElement('div');
+  row.className = `msg-row ${role}`;
+  
+  const imagesHtml = images.length ? `
+    <div class="answer-images">
+      ${images.map(img => `
+        <div class="answer-image-card" onclick="openLightbox('${img.path}','${img.caption||''}')">
+          <img src="http://localhost:8000${img.path}" alt="${img.alt||'Figure'}" 
+               onerror="this.parentElement.style.display='none'">
+          <div class="answer-image-caption">${img.caption ? img.caption.substring(0,60) : 'Figure'}</div>
+        </div>
+      `).join('')}
+    </div>
+  ` : '';
+  
+  if (role === 'user') {
+    row.innerHTML = `
+      <div class="msg-avatar user-av">👤</div>
+      <div class="msg-content">
+        <div class="bubble user">${htmlContent}</div>
+        <div class="msg-meta" style="justify-content:flex-end">
+          <span class="msg-time">${getTime()}</span>
+        </div>
+      </div>`;
+  } else {
+    const msgId = 'msg_' + Date.now();
+    row.innerHTML = `
+      <div class="msg-avatar bot-av">🤖</div>
+      <div class="msg-content">
+        <div class="bubble bot" id="${msgId}">${htmlContent}${imagesHtml}</div>
+        <div class="msg-meta">
+          <span class="msg-time">${getTime()}</span>
+          <button class="speak-btn" id="spk_${msgId}" onclick="speakMessage('${msgId}',this)">🔊</button>
+        </div>
+      </div>`;
+  }
+  
+  area.appendChild(row);
+  area.scrollTop = area.scrollHeight;
+  
+  // Typeset MathJax
+  if (window.MathJax) {
+    MathJax.typesetPromise([row]).catch(console.error);
+  }
+  
+  return row;
+}
+
+function addTypingIndicator() {
+  const area = document.getElementById('messagesArea');
+  const row = document.createElement('div');
+  row.className = 'msg-row';
+  row.id = 'typingRow';
+  row.innerHTML = `
+    <div class="msg-avatar bot-av">🤖</div>
+    <div class="msg-content">
+      <div class="bubble bot">
+        <div class="typing-bubble">
+          <div class="dot-typing"></div>
+          <div class="dot-typing"></div>
+          <div class="dot-typing"></div>
+        </div>
+      </div>
+    </div>`;
+  area.appendChild(row);
+  area.scrollTop = area.scrollHeight;
+}
+
+function removeTypingIndicator() {
+  document.getElementById('typingRow')?.remove();
+}
+
+function formatBotResponse(text) {
+  // Section tags
+  text = text.replace(/^CONCEPT:\s*/mg, '<span class="section-tag tag-concept">💡 Concept</span><br>');
+  text = text.replace(/^FORMULA:\s*/mg, '<span class="section-tag tag-formula">📐 Formula</span><br>');
+  text = text.replace(/^EXAMPLE:\s*/mg, '<span class="section-tag tag-example">🧪 Example</span><br>');
+  text = text.replace(/^REMEMBER:\s*/mg, '<span class="section-tag tag-remember">⚠️ Remember</span><br>');
+  text = text.replace(/^ENCOURAGEMENT:\s*/mg, '<span class="section-tag tag-encourage">🌟 </span>');
+  
+  // Markdown bold
+  text = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+  text = text.replace(/\*(.*?)\*/g, '<em>$1</em>');
+  
+  // Newlines to <br>
+  text = text.replace(/\n/g, '<br>');
+  
+  return text;
+}
+
+async function sendMessage() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  
+  currentSubject = document.getElementById('subjectSelect').value;
+  currentModel = document.getElementById('modelSelect').value;
+  
+  addMessage('user', text, text);
+  setComputerState('thinking');
+  setStatus('thinking', 'Thinking…');
+  addTypingIndicator();
+  
+  conversationHistory.push({role:'user', content:text});
+  
+  try {
+    await streamChatResponse(text);
+  } catch(e) {
+    removeTypingIndicator();
+    addMessage('assistant', `<span style="color:#ef4444">⚠️ Error: ${e.message}. Check if FastAPI is running.</span>`, '');
+    setComputerState('idle');
+    setStatus('offline', 'Connection error');
+  }
+}
+
+async function streamChatResponse(question) {
+  const response = await fetch(`${API_BASE}/chat`, {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({
+      question,
+      model_name: currentModel,
+      subject: currentSubject,
+      language: currentLang,
+      class_level: currentClass,
+      history: conversationHistory.slice(-12),
+    })
+  });
+  
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  
+  removeTypingIndicator();
+  setComputerState('talking');
+  
+  // Create streaming bubble
+  const area = document.getElementById('messagesArea');
+  const row = document.createElement('div');
+  row.className = 'msg-row';
+  const msgId = 'stream_' + Date.now();
+  row.innerHTML = `
+    <div class="msg-avatar bot-av">🤖</div>
+    <div class="msg-content">
+      <div class="bubble bot" id="${msgId}"></div>
+      <div class="msg-meta">
+        <span class="msg-time">${getTime()}</span>
+        <button class="speak-btn" id="spk_${msgId}" onclick="speakMessage('${msgId}',this)">🔊</button>
+      </div>
+    </div>`;
+  area.appendChild(row);
+  
+  const bubble = document.getElementById(msgId);
+  let fullText = '';
+  let images = [];
+  
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  
+  while (true) {
+    const {value, done} = await reader.read();
+    if (done) break;
+    
+    const chunk = decoder.decode(value);
+    const lines = chunk.split('\n');
+    
+    for (const line of lines) {
+      if (!line.startsWith('data: ')) continue;
+      try {
+        const ev = JSON.parse(line.slice(6));
+        
+        if (ev.type === 'images') {
+          images = ev.images || [];
+        } else if (ev.type === 'token') {
+          fullText += ev.text;
+          bubble.innerHTML = formatBotResponse(fullText);
+          if (window.MathJax) MathJax.typesetPromise([bubble]).catch(()=>{});
+          area.scrollTop = area.scrollHeight;
+        } else if (ev.type === 'done') {
+          // Append images
+          if (images.length) {
+            const imgDiv = document.createElement('div');
+            imgDiv.className = 'answer-images';
+            imgDiv.innerHTML = images.map(img => `
+              <div class="answer-image-card" onclick="openLightbox('http://localhost:8000${img.path}','${img.caption||''}')">
+                <img src="http://localhost:8000${img.path}" alt="${img.alt||'Figure'}"
+                     onerror="this.parentElement.style.display='none'">
+                <div class="answer-image-caption">${(img.caption||'Figure').substring(0,60)}</div>
+              </div>`).join('');
+            bubble.appendChild(imgDiv);
+          }
+          
+          conversationHistory.push({role:'assistant', content:fullText});
+          
+          // Auto-speak with ElevenLabs
+          autoSpeak(fullText, msgId);
+        }
+      } catch {}
+    }
+  }
+}
+
+// ══════════════════════════════════════════════════════════
+//  ELEVENLABS TTS + MOUTH SYNC
+// ══════════════════════════════════════════════════════════
+async function autoSpeak(text, msgId) {
+  try {
+    const resp = await fetch(`${API_BASE}/tts`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({text, language: currentLang})
+    });
+    const data = await resp.json();
+    
+    if (data.fallback) {
+      // Use Web Speech API fallback
+      webSpeechFallback(text, msgId);
+      return;
+    }
+    
+    if (data.audio_base64) {
+      const btn = document.getElementById(`spk_${msgId}`);
+      playElevenLabsAudio(data.audio_base64, data.phoneme_events || [], btn);
+    }
+  } catch {
+    webSpeechFallback(text, msgId);
+  }
+}
+
+function playElevenLabsAudio(audioB64, phonemeEvents, btn) {
+  // Stop any current audio
+  if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+  clearPhonemeSync();
+  
+  const audioData = atob(audioB64);
+  const bytes = new Uint8Array(audioData.length);
+  for (let i = 0; i < audioData.length; i++) bytes[i] = audioData.charCodeAt(i);
+  const blob = new Blob([bytes], {type: 'audio/mpeg'});
+  const url = URL.createObjectURL(blob);
+  
+  currentAudio = new Audio(url);
+  
+  currentAudio.onplay = () => {
+    isSpeaking = true;
+    setComputerState('talking');
+    if (btn) { btn.textContent = '⏹️'; btn.classList.add('speaking'); }
+    startPhonemeSync(phonemeEvents);
+  };
+  currentAudio.onended = currentAudio.onerror = () => {
+    isSpeaking = false;
+    clearPhonemeSync();
+    setComputerState('idle');
+    setStatus('online', 'Ready');
+    if (btn) { btn.textContent = '🔊'; btn.classList.remove('speaking'); }
+    URL.revokeObjectURL(url);
+    currentAudio = null;
+  };
+  
+  currentAudio.play().catch(console.error);
+}
+
+function webSpeechFallback(text, msgId) {
+  if (!window.speechSynthesis) return;
+  const LANG_CODES = {en:'en-IN',hi:'hi-IN',ta:'ta-IN',te:'te-IN',kn:'kn-IN',ml:'ml-IN',bn:'bn-IN',mr:'mr-IN',gu:'gu-IN'};
+  const clean = text.replace(/<[^>]+>/g,' ').replace(/\$\$.*?\$\$/gs,' formula ').replace(/\$(.*?)\$/g,' formula ').replace(/\*\*/g,'').replace(/FORMULA:/g,'Formula:');
+  const utter = new SpeechSynthesisUtterance(clean.substring(0, 2000));
+  utter.lang = LANG_CODES[currentLang] || 'en-IN';
+  utter.rate = 0.9; utter.pitch = 1.1;
+  const voices = window.speechSynthesis.getVoices();
+  const voice = voices.find(v => v.lang.startsWith(utter.lang));
+  if (voice) utter.voice = voice;
+  const btn = document.getElementById(`spk_${msgId}`);
+  utter.onstart = () => { isSpeaking = true; setComputerState('talking'); if (btn) { btn.textContent='⏹️'; btn.classList.add('speaking'); } };
+  utter.onend = utter.onerror = () => { isSpeaking = false; setComputerState('idle'); if (btn) { btn.textContent='🔊'; btn.classList.remove('speaking'); } };
+  window.speechSynthesis.speak(utter);
+}
+
+function speakMessage(msgId, btn) {
+  // Toggle current audio
+  if (currentAudio) { currentAudio.pause(); currentAudio = null; clearPhonemeSync(); isSpeaking = false; setComputerState('idle'); if(btn){btn.textContent='🔊';btn.classList.remove('speaking');} return; }
+  if (window.speechSynthesis.speaking) { window.speechSynthesis.cancel(); isSpeaking=false; setComputerState('idle'); if(btn){btn.textContent='🔊';btn.classList.remove('speaking');} return; }
+  const bubble = document.getElementById(msgId);
+  if (!bubble) return;
+  const rawText = bubble.innerText || '';
+  autoSpeak(rawText, msgId);
+}
+
+// ══════════════════════════════════════════════════════════
+//  PDF UPLOAD
+// ══════════════════════════════════════════════════════════
+async function uploadPDF(input) {
+  const file = input.files[0];
+  if (!file) return;
+  
+  const subject = document.getElementById('subjectSelect').value;
+  const classLevel = currentClass;
+  
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('subject', subject);
+  formData.append('class_level', String(classLevel));
+  
+  document.getElementById('uploadProgress').classList.add('show');
+  document.getElementById('uploadProgressBar').style.width = '30%';
+  document.getElementById('uploadStatus').textContent = 'Uploading…';
+  
+  try {
+    const resp = await fetch(`${API_BASE}/upload`, {method:'POST', body:formData});
+    const data = await resp.json();
+    
+    document.getElementById('uploadProgressBar').style.width = '60%';
+    document.getElementById('uploadStatus').textContent = 'Processing…';
+    
+    // Poll for completion
+    if (data.source_name) {
+      pollIngestionStatus(data.source_name);
+    }
+    
+    showToast(`📄 "${file.name}" ingestion started!`);
+  } catch(e) {
+    document.getElementById('uploadStatus').textContent = 'Error: ' + e.message;
+    document.getElementById('uploadProgress').classList.remove('show');
+    showToast('⚠️ Upload failed — is backend running?');
+  }
+  
+  input.value = '';
+}
+
+async function pollIngestionStatus(sourceName) {
+  const bar = document.getElementById('uploadProgressBar');
+  const status = document.getElementById('uploadStatus');
+  
+  for (let i = 0; i < 60; i++) {
+    await new Promise(r => setTimeout(r, 3000));
+    try {
+      const resp = await fetch(`${API_BASE}/upload/status/${sourceName}`);
+      const data = await resp.json();
+      
+      if (data.status === 'complete') {
+        bar.style.width = '100%';
+        status.textContent = `✅ ${data.chunks_stored} chunks + ${data.images_extracted} images indexed`;
+        setTimeout(() => {
+          document.getElementById('uploadProgress').classList.remove('show');
+          status.textContent = '';
+        }, 4000);
+        showToast(`✅ "${sourceName}" indexed! ${data.images_extracted} images extracted.`);
+        return;
+      } else if (data.status === 'error') {
+        status.textContent = '❌ Ingestion error: ' + data.error;
+        document.getElementById('uploadProgress').classList.remove('show');
+        return;
+      }
+      
+      bar.style.width = '70%';
+    } catch {}
+  }
+}
+
+// ══════════════════════════════════════════════════════════
+//  SPEECH RECOGNITION
+// ══════════════════════════════════════════════════════════
+function toggleMic() {
+  const btn = document.getElementById('micBtn');
+  const LANG_CODES = {en:'en-IN',hi:'hi-IN',ta:'ta-IN',te:'te-IN',kn:'kn-IN',ml:'ml-IN',bn:'bn-IN',mr:'mr-IN',gu:'gu-IN'};
+  
+  if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
+    showToast('Speech recognition not supported in this browser');
+    return;
+  }
+  if (isRecording) {
+    recognition?.stop(); isRecording=false;
+    btn.classList.remove('recording'); btn.textContent='🎤'; return;
+  }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SR();
+  recognition.lang = LANG_CODES[currentLang] || 'en-IN';
+  recognition.interimResults = true;
+  recognition.onresult = e => {
+    document.getElementById('chatInput').value = Array.from(e.results).map(r=>r[0].transcript).join('');
+  };
+  recognition.onend = () => { isRecording=false; btn.classList.remove('recording'); btn.textContent='🎤'; };
+  recognition.onerror = () => { showToast('Mic error'); isRecording=false; btn.classList.remove('recording'); btn.textContent='🎤'; };
+  recognition.start();
+  isRecording = true;
+  btn.classList.add('recording'); btn.textContent='🔴';
+  showToast('Listening… speak your question');
+}
+
+// ══════════════════════════════════════════════════════════
+//  WHITEBOARD
+// ══════════════════════════════════════════════════════════
+function toggleWhiteboard() {
+  const panel = document.getElementById('whiteboardPanel');
+  wbOpen = !wbOpen;
+  panel.classList.toggle('open', wbOpen);
+  if (wbOpen && currentWbTab === 'draw') initCanvas();
+}
+
+function switchWbTab(tab, btn) {
+  currentWbTab = tab;
+  document.querySelectorAll('.wb-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.wb-tab').forEach(b => b.classList.remove('active'));
+  document.getElementById('pane-' + tab).classList.add('active');
+  btn.classList.add('active');
+  if (tab === 'draw') setTimeout(initCanvas, 50);
+}
+
+// ── LaTeX ──
+const QUICK_CHIPS = [
+  {label:'Quadratic', latex:'x = \\frac{-b \\pm \\sqrt{b^2-4ac}}{2a}'},
+  {label:'Integral', latex:'\\int_a^b f(x)\\,dx'},
+  {label:'Derivative', latex:'\\frac{d}{dx}f(x)'},
+  {label:'F=ma', latex:'F = ma'},
+  {label:'E=mc²', latex:'E = mc^2'},
+  {label:'Ohm\'s Law', latex:'V = IR'},
+  {label:'pH', latex:'\\text{pH} = -\\log[H^+]'},
+  {label:'Lens', latex:'\\frac{1}{f} = \\frac{1}{v} - \\frac{1}{u}'},
+];
+
+function buildChips() {
+  const cont = document.getElementById('latexChips');
+  QUICK_CHIPS.forEach(c => {
+    const btn = document.createElement('button');
+    btn.className = 'latex-chip';
+    btn.textContent = c.label;
+    btn.onclick = () => { document.getElementById('latexInput').value = '$$' + c.latex + '$$'; renderLatex(); };
+    cont.appendChild(btn);
+  });
+}
+
+function renderLatex() {
+  const raw = document.getElementById('latexInput').value.trim();
+  if (!raw) return;
+  const out = document.getElementById('latexOutput');
+  const card = document.createElement('div');
+  card.className = 'latex-card';
+  card.innerHTML = `
+    <div class="latex-card-label">📐 Rendered</div>
+    <button class="latex-card-send" title="Send to chat" onclick="sendLatexToChat(this)">💬</button>
+    <button class="latex-card-copy" title="Copy LaTeX" onclick="copyLatex('${raw.replace(/'/g,"\\'")}', this)">📋</button>
+    <div class="latex-rendered">${raw}</div>`;
+  out.insertBefore(card, out.firstChild);
+  if (window.MathJax) MathJax.typesetPromise([card]).catch(()=>{});
+}
+
+function copyLatex(latex, btn) {
+  navigator.clipboard?.writeText(latex);
+  btn.textContent = '✅'; setTimeout(() => btn.textContent = '📋', 1500);
+}
+
+function sendLatexToChat(btn) {
+  const rendered = btn.parentElement.querySelector('.latex-rendered');
+  const raw = document.getElementById('latexInput').value;
+  document.getElementById('chatInput').value = `Please explain this formula: ${raw}`;
+  document.getElementById('chatInput').focus();
+}
+
+// ── Formula Library ──
+const FORMULA_LIBRARY = {
+  'Physics': [
+    {name:"Newton's 2nd Law", latex:"F = ma"},
+    {name:"Kinematic (v)", latex:"v = u + at"},
+    {name:"Kinematic (s)", latex:"s = ut + \\frac{1}{2}at^2"},
+    {name:"Kinetic Energy", latex:"KE = \\frac{1}{2}mv^2"},
+    {name:"Ohm's Law", latex:"V = IR"},
+    {name:"Power", latex:"P = \\frac{W}{t} = VI"},
+    {name:"Gravitational Force", latex:"F = \\frac{Gm_1m_2}{r^2}"},
+    {name:"Lens Formula", latex:"\\frac{1}{f} = \\frac{1}{v} - \\frac{1}{u}"},
+    {name:"Snell's Law", latex:"n_1\\sin\\theta_1 = n_2\\sin\\theta_2"},
+    {name:"E = mc²", latex:"E = mc^2"},
+  ],
+  'Chemistry': [
+    {name:"Ideal Gas Law", latex:"PV = nRT"},
+    {name:"Molarity", latex:"M = \\frac{\\text{moles of solute}}{\\text{volume of solution (L)}}"},
+    {name:"pH Definition", latex:"\\text{pH} = -\\log_{10}[H^+]"},
+    {name:"Equilibrium Const.", latex:"K_c = \\frac{[C]^c[D]^d}{[A]^a[B]^b}"},
+    {name:"Arrhenius Equation", latex:"k = Ae^{-E_a/RT}"},
+    {name:"Faraday's Law", latex:"m = \\frac{ZIt}{F}"},
+    {name:"Nernst Equation", latex:"E = E^\\circ - \\frac{RT}{nF}\\ln Q"},
+  ],
+  'Mathematics': [
+    {name:"Quadratic Formula", latex:"x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}"},
+    {name:"Pythagorean Theorem", latex:"a^2 + b^2 = c^2"},
+    {name:"Binomial Theorem", latex:"(x+y)^n = \\sum_{k=0}^n \\binom{n}{k} x^{n-k} y^k"},
+    {name:"Derivative Definition", latex:"f'(x) = \\lim_{h\\to 0}\\frac{f(x+h)-f(x)}{h}"},
+    {name:"Integration by Parts", latex:"\\int u\\,dv = uv - \\int v\\,du"},
+    {name:"Euler's Identity", latex:"e^{i\\pi} + 1 = 0"},
+    {name:"Arithmetic Sum", latex:"S_n = \\frac{n}{2}(a_1 + a_n)"},
+    {name:"Geometric Sum", latex:"S_n = \\frac{a(1-r^n)}{1-r}"},
+    {name:"Bayes' Theorem", latex:"P(A|B) = \\frac{P(B|A)P(A)}{P(B)}"},
+  ],
+};
+
+function buildFormulaLibrary() {
+  const area = document.getElementById('formulaLibArea');
+  for (const [subj, formulas] of Object.entries(FORMULA_LIBRARY)) {
+    const header = document.createElement('div');
+    header.className = 'formula-subj';
+    header.textContent = subj;
+    area.appendChild(header);
+    formulas.forEach(f => {
+      const card = document.createElement('div');
+      card.className = 'formula-card';
+      card.innerHTML = `<div class="formula-card-name">${f.name}</div>
+        <div class="formula-card-latex">$$${f.latex}$$</div>`;
+      card.onclick = () => {
+        document.getElementById('latexInput').value = '$$' + f.latex + '$$';
+        switchWbTab('latex', document.querySelector('.wb-tab'));
+        document.querySelectorAll('.wb-tab')[0].classList.add('active');
+        renderLatex();
+        showToast(`Loaded: ${f.name}`);
+      };
+      area.appendChild(card);
+    });
+  }
+  if (window.MathJax) MathJax.typesetPromise([area]).catch(()=>{});
+}
+
+// ── Draw Canvas ──
+function initCanvas() {
+  canvas = document.getElementById('drawCanvas');
+  if (!canvas) return;
+  const wrap = canvas.parentElement;
+  canvas.width = wrap.clientWidth;
+  canvas.height = wrap.clientHeight;
+  ctx = canvas.getContext('2d');
+  
+  // Grid background
+  ctx.fillStyle = '#fafaf8';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.strokeStyle = '#e8e6f8';
+  ctx.lineWidth = 0.5;
+  for (let x=0;x<canvas.width;x+=28) { ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,canvas.height);ctx.stroke(); }
+  for (let y=0;y<canvas.height;y+=28) { ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(canvas.width,y);ctx.stroke(); }
+  
+  canvas.onmousedown = startDraw;
+  canvas.onmousemove = draw;
+  canvas.onmouseup = endDraw;
+  canvas.onmouseleave = endDraw;
+  canvas.ontouchstart = e => { e.preventDefault(); const t=e.touches[0]; startDraw({offsetX:t.clientX-canvas.getBoundingClientRect().left,offsetY:t.clientY-canvas.getBoundingClientRect().top}); };
+  canvas.ontouchmove = e => { e.preventDefault(); const t=e.touches[0]; draw({offsetX:t.clientX-canvas.getBoundingClientRect().left,offsetY:t.clientY-canvas.getBoundingClientRect().top}); };
+  canvas.ontouchend = endDraw;
+}
+
+function startDraw(e) {
+  isDrawing=true;
+  startX=e.offsetX; startY=e.offsetY;
+  snapshot = ctx.getImageData(0,0,canvas.width,canvas.height);
+  ctx.beginPath();
+  ctx.moveTo(startX,startY);
+}
+function draw(e) {
+  if (!isDrawing) return;
+  const brushSize = parseInt(document.getElementById('brushSize').value);
+  ctx.lineWidth = currentTool==='eraser'?brushSize*3:brushSize;
+  ctx.strokeStyle = currentTool==='eraser'?'#fafaf8':currentColor;
+  ctx.lineCap='round'; ctx.lineJoin='round';
+  if (currentTool==='pen'||currentTool==='eraser') {
+    ctx.lineTo(e.offsetX,e.offsetY);
+    ctx.stroke();
+  } else {
+    ctx.putImageData(snapshot,0,0);
+    ctx.beginPath();
+    if (currentTool==='line') { ctx.moveTo(startX,startY); ctx.lineTo(e.offsetX,e.offsetY); ctx.stroke(); }
+    else if (currentTool==='rect') { ctx.strokeRect(startX,startY,e.offsetX-startX,e.offsetY-startY); }
+    else if (currentTool==='circle') {
+      const r=Math.hypot(e.offsetX-startX,e.offsetY-startY);
+      ctx.arc(startX,startY,r,0,Math.PI*2);
+      ctx.stroke();
+    }
+  }
+}
+function endDraw() {
+  if (!isDrawing||!ctx) return;
+  isDrawing=false;
+  undoStack.push(ctx.getImageData(0,0,canvas.width,canvas.height));
+  if (undoStack.length>30) undoStack.shift();
+}
+function setTool(t,btn) { currentTool=t; document.querySelectorAll('.tool-btn').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); }
+function setColor(c,el) { currentColor=c; document.querySelectorAll('.color-dot').forEach(d=>d.classList.remove('active')); el.classList.add('active'); if(currentTool==='eraser') setTool('pen',document.getElementById('tool-pen')); }
+function undoCanvas() { if(!ctx||undoStack.length===0) return; undoStack.pop(); if(undoStack.length>0) ctx.putImageData(undoStack[undoStack.length-1],0,0); else ctx.clearRect(0,0,canvas.width,canvas.height); }
+function clearCanvas() { if(!ctx) return; ctx.clearRect(0,0,canvas.width,canvas.height); undoStack=[]; }
+function saveCanvas() { if(!canvas) return; const bg=document.createElement('canvas');bg.width=canvas.width;bg.height=canvas.height;const b=bg.getContext('2d');b.fillStyle='#fff';b.fillRect(0,0,bg.width,bg.height);b.drawImage(canvas,0,0);const a=document.createElement('a');a.href=bg.toDataURL('image/png');a.download='whiteboard.png';a.click(); }
+function sendCanvasToChat() {
+  if(!canvas) return;
+  const data = canvas.toDataURL('image/png');
+  const area = document.getElementById('messagesArea');
+  const row = document.createElement('div');
+  row.className='msg-row user';
+  row.innerHTML=`<div class="msg-avatar user-av">👤</div><div class="msg-content"><div class="bubble user" style="padding:8px"><img src="${data}" style="max-width:200px;border-radius:8px;display:block"><div style="font-size:11px;margin-top:4px;opacity:.8">Whiteboard drawing</div></div></div>`;
+  area.appendChild(row); area.scrollTop=area.scrollHeight;
+}
+
+// ══════════════════════════════════════════════════════════
+//  LIGHTBOX
+// ══════════════════════════════════════════════════════════
+function openLightbox(src, caption) {
+  const lb = document.getElementById('lightbox');
+  const img = document.getElementById('lightboxImg');
+  img.src = src; img.alt = caption;
+  lb.classList.add('open');
+}
+function closeLightbox() {
+  document.getElementById('lightbox').classList.remove('open');
+}
+
+// ══════════════════════════════════════════════════════════
+//  UI HELPERS
+// ══════════════════════════════════════════════════════════
+function onLangChange() {
+  currentLang = document.getElementById('langSelect').value;
+  showToast(`Language: ${LANG_LABELS[currentLang]}`);
+}
+function setClass(n,el) {
+  currentClass=n;
+  document.querySelectorAll('.class-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('headerSub').textContent=`Your Class ${n} science & math guide`;
+  conversationHistory=[];
+  showToast(`Switched to Class ${n} mode`);
+}
+function insertEmoji() {
+  const emojis=['💡','🤔','📖','✅','⚡','🧪','📐','🔭','🧲','🔬'];
+  const inp=document.getElementById('chatInput');
+  inp.value+=emojis[Math.floor(Math.random()*emojis.length)];
+  inp.focus();
+}
+let toastTimer;
+function showToast(msg) {
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),2800);
+}
+
+// ══════════════════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════════════════
+function init() {
+  setComputerState('idle');
+  checkBackend();
+  buildChips();
+  buildFormulaLibrary();
+  window.speechSynthesis?.getVoices();
+  
+  const welcome = `👋 **Namaste! Welcome to RAG Teacher Bot v3!**
+
+I'm your fully local AI teacher powered by **LangGraph RAG** + **Ollama**.
+
+✨ **What's new in v3:**
+- 📚 Upload NCERT PDFs → I extract text **and** images
+- 🖼️ Answers include relevant **NCERT figures** from your textbooks
+- 🔊 **ElevenLabs TTS** with mouth-sync animation (set API key in .env)
+- 🧠 **LangGraph pipeline**: query rewriting → semantic retrieval → relevance grading
+- 🤖 **Choose any local model**: Qwen, Llama, Mistral, Phi, Gemma...
+
+Start by uploading a NCERT PDF, then ask a question!`;
+
+  addMessage('assistant', formatBotResponse(welcome), welcome);
+}
+
+window.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
